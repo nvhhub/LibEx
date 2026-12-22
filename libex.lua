@@ -2117,4 +2117,1330 @@ function LibEx.CreateWindow(options: LibExOptions?)
 				tLbl.BackgroundTransparency = 1
 				tLbl.Font = Enum.Font.GothamBold
 				tLbl.TextSize = 13
-				tLbl.
+				tLbl.TextXAlignment = Enum.TextXAlignment.Left
+				tLbl.TextColor3 = activeTheme.TextPrimary
+				tLbl.Text = optsPar.Title
+				tLbl.Size = UDim2.new(1, 0, 0, 18)
+				tLbl.Parent = card
+
+				local bLbl = Instance.new("TextLabel")
+				bLbl.BackgroundTransparency = 1
+				bLbl.Font = Enum.Font.Gotham
+				bLbl.TextSize = 12
+				bLbl.TextWrapped = true
+				bLbl.TextXAlignment = Enum.TextXAlignment.Left
+				bLbl.TextColor3 = activeTheme.TextSecondary
+				bLbl.Text = optsPar.Content
+				bLbl.Size = UDim2.new(1, 0, 0, 0)
+				bLbl.AutomaticSize = Enum.AutomaticSize.Y
+				bLbl.Parent = card
+
+				table.insert(themeRefreshCallbacks, function()
+					card.BackgroundColor3 = if isNested then activeTheme.TopBar else activeTheme.ElementBg
+					cStroke.Color = activeTheme.ElementStroke
+					tLbl.TextColor3 = activeTheme.TextPrimary
+					bLbl.TextColor3 = activeTheme.TextSecondary
+				end)
+
+				registerElementUsage(store, "Paragraph", optsPar.Title, tabName)
+
+				return {
+					Set = function(_self: any, newTitle: string, newContent: string)
+						tLbl.Text = newTitle
+						bLbl.Text = newContent
+					end,
+				}
+			end
+
+			function api:CreateProgress(optsPrg: { Name: string, CurrentValue: number?, MaxValue: number? })
+				local maxV = math.max(optsPrg.MaxValue or 100, 1)
+				local curV = math.clamp(optsPrg.CurrentValue or 0, 0, maxV)
+				local card, titleObj = makeCard("Progress", optsPrg.Name, 54, nil)
+				titleObj.Size = UDim2.new(1, -76, 0, 22)
+				titleObj.Position = UDim2.fromOffset(14, 6)
+
+				local pctLbl = Instance.new("TextLabel")
+				pctLbl.BackgroundTransparency = 1
+				pctLbl.Font = Enum.Font.GothamBold
+				pctLbl.TextSize = 12
+				pctLbl.TextXAlignment = Enum.TextXAlignment.Right
+				pctLbl.TextYAlignment = Enum.TextYAlignment.Center
+				pctLbl.TextColor3 = activeTheme.TextSecondary
+				pctLbl.Text = tostring(math.round((curV / maxV) * 100)) .. "%"
+				pctLbl.Size = UDim2.fromOffset(52, 22)
+				pctLbl.Position = UDim2.new(1, -66, 0, 6)
+				pctLbl.Parent = card
+
+				local track = Instance.new("Frame")
+				track.BorderSizePixel = 0
+				track.Size = UDim2.new(1, -28, 0, 8)
+				track.Position = UDim2.fromOffset(14, 34)
+				track.BackgroundColor3 = activeTheme.ToggleOff
+				track.Parent = card
+
+				local trCorner = Instance.new("UICorner")
+				trCorner.CornerRadius = UDim.new(1, 0)
+				trCorner.Parent = track
+
+				local fill = Instance.new("Frame")
+				fill.BorderSizePixel = 0
+				fill.BackgroundColor3 = activeTheme.Accent
+				fill.Size = UDim2.fromScale(curV / maxV, 1)
+				fill.Parent = track
+
+				local fCorner = Instance.new("UICorner")
+				fCorner.CornerRadius = UDim.new(1, 0)
+				fCorner.Parent = fill
+
+				table.insert(themeRefreshCallbacks, function()
+					pctLbl.TextColor3 = activeTheme.TextSecondary
+					track.BackgroundColor3 = activeTheme.ToggleOff
+					fill.BackgroundColor3 = activeTheme.Accent
+				end)
+
+				return {
+					Set = function(_self: any, value: number, newMax: number?)
+						if type(newMax) == "number" and newMax > 0 then
+							maxV = newMax
+						end
+						curV = math.clamp(value, 0, maxV)
+						local alpha = curV / maxV
+						pctLbl.Text = tostring(math.round(alpha * 100)) .. "%"
+						TweenService:Create(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+							Size = UDim2.fromScale(alpha, 1),
+						}):Play()
+					end,
+				}
+			end
+
+			function api:CreateButton(optsBtn: { Name: string, Description: string?, ActionText: string?, Callback: (() -> ())? }): ()
+				local card = makeCard("Button", optsBtn.Name, nil, optsBtn.Description)
+				local clickBtn = Instance.new("TextButton")
+				clickBtn.Name = "AccentButton"
+				clickBtn.Text = optsBtn.ActionText or "Run"
+				clickBtn.AutoButtonColor = false
+				clickBtn.BorderSizePixel = 0
+				clickBtn.Font = Enum.Font.GothamBold
+				clickBtn.TextSize = 12
+				clickBtn.TextYAlignment = Enum.TextYAlignment.Center
+				clickBtn.BackgroundColor3 = activeTheme.Accent
+				clickBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+				clickBtn.Size = UDim2.fromOffset(88, 30)
+				clickBtn.Position = UDim2.new(1, -100, 0.5, -15)
+				clickBtn.Parent = card
+
+				local bCorner = Instance.new("UICorner")
+				bCorner.CornerRadius = UDim.new(0, 9)
+				bCorner.Parent = clickBtn
+
+				table.insert(themeRefreshCallbacks, function()
+					clickBtn.BackgroundColor3 = activeTheme.Accent
+				end)
+
+				clickBtn.MouseButton1Click:Connect(function()
+					if optsBtn.Callback then
+						task.spawn(optsBtn.Callback)
+					end
+				end)
+			end
+
+			function api:CreateToggle(optsTgl: { Name: string, Description: string?, CurrentValue: boolean?, Flag: string?, Callback: ((boolean) -> ())? }): FlagRecord
+				local card = makeCard("Toggle", optsTgl.Name, nil, optsTgl.Description)
+				local state = optsTgl.CurrentValue == true
+
+				local pill = Instance.new("TextButton")
+				pill.Text = ""
+				pill.AutoButtonColor = false
+				pill.BorderSizePixel = 0
+				pill.Size = UDim2.fromOffset(48, 28)
+				pill.Position = UDim2.new(1, -60, 0.5, -14)
+				pill.BackgroundColor3 = if state then activeTheme.ToggleOn else activeTheme.ToggleOff
+				pill.Parent = card
+
+				local pCorner = Instance.new("UICorner")
+				pCorner.CornerRadius = UDim.new(1, 0)
+				pCorner.Parent = pill
+
+				local knob = Instance.new("Frame")
+				knob.BorderSizePixel = 0
+				knob.Size = UDim2.fromOffset(24, 24)
+				knob.Position = if state then UDim2.fromOffset(22, 2) else UDim2.fromOffset(2, 2)
+				knob.BackgroundColor3 = activeTheme.SliderKnob
+				knob.Parent = pill
+
+				local kCorner = Instance.new("UICorner")
+				kCorner.CornerRadius = UDim.new(1, 0)
+				kCorner.Parent = knob
+
+				table.insert(themeRefreshCallbacks, function()
+					pill.BackgroundColor3 = if state then activeTheme.ToggleOn else activeTheme.ToggleOff
+					knob.BackgroundColor3 = activeTheme.SliderKnob
+				end)
+
+				local record: FlagRecord
+				local function applyState(newVal: boolean): ()
+					state = newVal == true
+					record.CurrentValue = state
+					TweenService:Create(pill, TweenInfo.new(0.15), {
+						BackgroundColor3 = if state then activeTheme.ToggleOn else activeTheme.ToggleOff,
+					}):Play()
+					TweenService:Create(knob, TweenInfo.new(0.15), {
+						Position = if state then UDim2.fromOffset(22, 2) else UDim2.fromOffset(2, 2),
+					}):Play()
+					if optsTgl.Callback then
+						task.spawn(optsTgl.Callback, state)
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				record = {
+					Type = "Toggle",
+					CurrentValue = state,
+					Set = function(_self: FlagRecord, v: any)
+						applyState(v == true)
+					end,
+				}
+
+				if optsTgl.Flag then
+					store.Flags[optsTgl.Flag] = record
+				end
+
+				pill.MouseButton1Click:Connect(function()
+					applyState(not state)
+				end)
+
+				return record
+			end
+
+			function api:CreateSlider(optsSld: {
+				Name: string,
+				Range: { number },
+				Increment: number?,
+				Suffix: string?,
+				CurrentValue: number?,
+				Flag: string?,
+				Callback: ((number) -> ())?,
+			}): FlagRecord
+				local card, titleObj = makeCard("Slider", optsSld.Name, 58, nil)
+				titleObj.Size = UDim2.new(1, -96, 0, 22)
+				titleObj.Position = UDim2.fromOffset(14, 6)
+
+				local minVal = optsSld.Range[1] or 0
+				local maxVal = optsSld.Range[2] or 100
+				local step = optsSld.Increment or 1
+				local suffix = optsSld.Suffix or ""
+				local curVal = math.clamp(optsSld.CurrentValue or minVal, minVal, maxVal)
+
+				local valLbl = Instance.new("TextLabel")
+				valLbl.BackgroundTransparency = 1
+				valLbl.Font = Enum.Font.GothamBold
+				valLbl.TextSize = 12
+				valLbl.TextXAlignment = Enum.TextXAlignment.Right
+				valLbl.TextYAlignment = Enum.TextYAlignment.Center
+				valLbl.TextColor3 = activeTheme.TextSecondary
+				valLbl.Text = tostring(curVal) .. suffix
+				valLbl.Size = UDim2.fromOffset(72, 22)
+				valLbl.Position = UDim2.new(1, -86, 0, 6)
+				valLbl.Parent = card
+
+				local track = Instance.new("Frame")
+				track.BorderSizePixel = 0
+				track.Size = UDim2.new(1, -28, 0, 8)
+				track.Position = UDim2.fromOffset(14, 36)
+				track.BackgroundColor3 = activeTheme.ToggleOff
+				track.Parent = card
+
+				local trCorner = Instance.new("UICorner")
+				trCorner.CornerRadius = UDim.new(1, 0)
+				trCorner.Parent = track
+
+				local fill = Instance.new("Frame")
+				fill.BorderSizePixel = 0
+				fill.BackgroundColor3 = activeTheme.SliderFill
+				fill.Size = UDim2.fromScale(math.clamp((curVal - minVal) / math.max(maxVal - minVal, 1e-6), 0, 1), 1)
+				fill.Parent = track
+
+				local fCorner = Instance.new("UICorner")
+				fCorner.CornerRadius = UDim.new(1, 0)
+				fCorner.Parent = fill
+
+				table.insert(themeRefreshCallbacks, function()
+					valLbl.TextColor3 = activeTheme.TextSecondary
+					track.BackgroundColor3 = activeTheme.ToggleOff
+					fill.BackgroundColor3 = activeTheme.SliderFill
+				end)
+
+				local record: FlagRecord
+				local function setSliderVal(raw: number): ()
+					local snapped = math.round(raw / step) * step
+					curVal = math.clamp(snapped, minVal, maxVal)
+					record.CurrentValue = curVal
+					valLbl.Text = tostring(curVal) .. suffix
+					local alpha = math.clamp((curVal - minVal) / math.max(maxVal - minVal, 1e-6), 0, 1)
+					fill.Size = UDim2.fromScale(alpha, 1)
+					if optsSld.Callback then
+						task.spawn(optsSld.Callback, curVal)
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				record = {
+					Type = "Slider",
+					CurrentValue = curVal,
+					Set = function(_self: FlagRecord, v: any)
+						if type(v) == "number" then
+							setSliderVal(v)
+						end
+					end,
+				}
+
+				if optsSld.Flag then
+					store.Flags[optsSld.Flag] = record
+				end
+
+				local function updateFromPointer(pointerPos: Vector2): ()
+					local alpha = math.clamp((pointerPos.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+					setSliderVal(minVal + alpha * (maxVal - minVal))
+				end
+
+				track.InputBegan:Connect(function(input: InputObject)
+					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+						page.ScrollingEnabled = false
+						updateFromPointer(Vector2.new(input.Position.X, input.Position.Y))
+						activeBarDragUpdater = updateFromPointer
+						activeBarDragEnd = function()
+							page.ScrollingEnabled = true
+						end
+					end
+				end)
+
+				return record
+			end
+
+			function api:CreateStepper(optsStp: {
+				Name: string,
+				Min: number?,
+				Max: number?,
+				Step: number?,
+				CurrentValue: number?,
+				Flag: string?,
+				Callback: ((number) -> ())?,
+			}): FlagRecord
+				local card = makeCard("Stepper", optsStp.Name, 48, nil)
+				local minV = optsStp.Min or 0
+				local maxV = optsStp.Max or 100
+				local stepV = optsStp.Step or 1
+				local curV = math.clamp(optsStp.CurrentValue or minV, minV, maxV)
+
+				local boxHolder = Instance.new("Frame")
+				boxHolder.BorderSizePixel = 0
+				boxHolder.Size = UDim2.fromOffset(116, 30)
+				boxHolder.Position = UDim2.new(1, -128, 0.5, -15)
+				boxHolder.BackgroundColor3 = activeTheme.InputBg
+				boxHolder.Parent = card
+
+				local bhCorner = Instance.new("UICorner")
+				bhCorner.CornerRadius = UDim.new(0, 9)
+				bhCorner.Parent = boxHolder
+
+				local minusBtn = Instance.new("TextButton")
+				minusBtn.Name = "TransparentOverlay"
+				minusBtn.Text = "-"
+				minusBtn.AutoButtonColor = false
+				minusBtn.BorderSizePixel = 0
+				minusBtn.Font = Enum.Font.GothamBold
+				minusBtn.TextSize = 15
+				minusBtn.BackgroundTransparency = 1
+				minusBtn.TextColor3 = activeTheme.TextPrimary
+				minusBtn.Size = UDim2.fromOffset(32, 30)
+				minusBtn.Position = UDim2.fromOffset(0, 0)
+				minusBtn.Parent = boxHolder
+
+				local valDisplay = Instance.new("TextLabel")
+				valDisplay.BackgroundTransparency = 1
+				valDisplay.Font = Enum.Font.GothamBold
+				valDisplay.TextSize = 12
+				valDisplay.TextColor3 = activeTheme.TextPrimary
+				valDisplay.Text = tostring(curV)
+				valDisplay.Size = UDim2.fromOffset(52, 30)
+				valDisplay.Position = UDim2.fromOffset(32, 0)
+				valDisplay.Parent = boxHolder
+
+				local plusBtn = Instance.new("TextButton")
+				plusBtn.Name = "TransparentOverlay"
+				plusBtn.Text = "+"
+				plusBtn.AutoButtonColor = false
+				plusBtn.BorderSizePixel = 0
+				plusBtn.Font = Enum.Font.GothamBold
+				plusBtn.TextSize = 15
+				plusBtn.BackgroundTransparency = 1
+				plusBtn.TextColor3 = activeTheme.Accent
+				plusBtn.Size = UDim2.fromOffset(32, 30)
+				plusBtn.Position = UDim2.fromOffset(84, 0)
+				plusBtn.Parent = boxHolder
+
+				table.insert(themeRefreshCallbacks, function()
+					boxHolder.BackgroundColor3 = activeTheme.InputBg
+					minusBtn.TextColor3 = activeTheme.TextPrimary
+					valDisplay.TextColor3 = activeTheme.TextPrimary
+					plusBtn.TextColor3 = activeTheme.Accent
+				end)
+
+				local record: FlagRecord
+				local function applyStepper(v: number): ()
+					curV = math.clamp(v, minV, maxV)
+					record.CurrentValue = curV
+					valDisplay.Text = tostring(curV)
+					if optsStp.Callback then
+						task.spawn(optsStp.Callback, curV)
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				record = {
+					Type = "Stepper",
+					CurrentValue = curV,
+					Set = function(_self: FlagRecord, v: any)
+						if type(v) == "number" then
+							applyStepper(v)
+						end
+					end,
+				}
+
+				if optsStp.Flag then
+					store.Flags[optsStp.Flag] = record
+				end
+
+				minusBtn.MouseButton1Click:Connect(function()
+					applyStepper(curV - stepV)
+				end)
+				plusBtn.MouseButton1Click:Connect(function()
+					applyStepper(curV + stepV)
+				end)
+
+				return record
+			end
+
+			function api:CreateSegmented(optsSeg: {
+				Name: string,
+				Options: { string },
+				CurrentOption: string?,
+				Flag: string?,
+				Callback: ((string) -> ())?,
+			}): FlagRecord
+				local optionsList = optsSeg.Options
+				local card, titleObj = makeCard("Segmented", optsSeg.Name, 64, nil)
+				titleObj.Size = UDim2.new(1, -28, 0, 20)
+				titleObj.Position = UDim2.fromOffset(14, 6)
+
+				local segBg = Instance.new("Frame")
+				segBg.BorderSizePixel = 0
+				segBg.Size = UDim2.new(1, -28, 0, 28)
+				segBg.Position = UDim2.fromOffset(14, 30)
+				segBg.BackgroundColor3 = activeTheme.InputBg
+				segBg.Parent = card
+
+				local sbCorner = Instance.new("UICorner")
+				sbCorner.CornerRadius = UDim.new(0, 8)
+				sbCorner.Parent = segBg
+
+				local count = math.max(#optionsList, 1)
+				local activePill = Instance.new("Frame")
+				activePill.BorderSizePixel = 0
+				activePill.Size = UDim2.new(1 / count, -4, 1, -4)
+				activePill.Position = UDim2.fromOffset(2, 2)
+				activePill.BackgroundColor3 = activeTheme.Accent
+				activePill.Parent = segBg
+
+				local apCorner = Instance.new("UICorner")
+				apCorner.CornerRadius = UDim.new(0, 6)
+				apCorner.Parent = activePill
+
+				local currentOpt = optsSeg.CurrentOption or (optionsList[1] or "")
+				local segButtons: { TextButton } = {}
+
+				for i, optName in ipairs(optionsList) do
+					local b = Instance.new("TextButton")
+					b.Name = "SegmentItem"
+					b.Text = optName
+					b.AutoButtonColor = false
+					b.BorderSizePixel = 0
+					b.Font = Enum.Font.GothamBold
+					b.TextSize = 11
+					b.TextTruncate = Enum.TextTruncate.AtEnd
+					b.BackgroundTransparency = 1
+					b.TextColor3 = if optName == currentOpt then Color3.fromRGB(255, 255, 255) else activeTheme.TextSecondary
+					b.Size = UDim2.new(1 / count, 0, 1, 0)
+					b.Position = UDim2.new((i - 1) / count, 0, 0, 0)
+					b.ZIndex = 2
+					b.Parent = segBg
+					table.insert(segButtons, b)
+				end
+
+				table.insert(themeRefreshCallbacks, function()
+					segBg.BackgroundColor3 = activeTheme.InputBg
+					activePill.BackgroundColor3 = activeTheme.Accent
+					for idx, b in ipairs(segButtons) do
+						b.TextColor3 = if optionsList[idx] == currentOpt then Color3.fromRGB(255, 255, 255) else activeTheme.TextSecondary
+					end
+				end)
+
+				local record: FlagRecord
+				local function selectSegment(val: string, instant: boolean?): ()
+					local foundIdx = 1
+					for i, o in ipairs(optionsList) do
+						if o == val then
+							foundIdx = i
+							break
+						end
+					end
+					currentOpt = optionsList[foundIdx] or val
+					record.CurrentOption = currentOpt
+					record.CurrentValue = currentOpt
+
+					local targetPos = UDim2.new((foundIdx - 1) / count, 2, 0, 2)
+					if instant then
+						activePill.Position = targetPos
+					else
+						TweenService:Create(activePill, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+							Position = targetPos,
+						}):Play()
+					end
+
+					for i, b in ipairs(segButtons) do
+						b.TextColor3 = if i == foundIdx then Color3.fromRGB(255, 255, 255) else activeTheme.TextSecondary
+					end
+
+					if optsSeg.Callback then
+						task.spawn(optsSeg.Callback, currentOpt)
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				record = {
+					Type = "Segmented",
+					CurrentOption = currentOpt,
+					CurrentValue = currentOpt,
+					Set = function(_self: FlagRecord, v: any)
+						if type(v) == "string" then
+							selectSegment(v, false)
+						end
+					end,
+				}
+
+				if optsSeg.Flag then
+					store.Flags[optsSeg.Flag] = record
+				end
+
+				for i, b in ipairs(segButtons) do
+					b.MouseButton1Click:Connect(function()
+						selectSegment(optionsList[i], false)
+					end)
+				end
+
+				selectSegment(currentOpt, true)
+				return record
+			end
+
+			function api:CreateDropdown(optsDrp: {
+				Name: string,
+				Options: { string },
+				CurrentOption: any?,
+				MultiSelect: boolean?,
+				Flag: string?,
+				Callback: ((any) -> ())?,
+			}): FlagRecord
+				local isMulti = optsDrp.MultiSelect == true
+				local wrapper = Instance.new("Frame")
+				wrapper.Name = "Element_Dropdown_" .. optsDrp.Name
+				wrapper.LayoutOrder = nextOrder()
+				wrapper.BorderSizePixel = 0
+				wrapper.Size = UDim2.new(1, if isNested then 0 else -6, 0, 46)
+				wrapper.BackgroundColor3 = if isNested then activeTheme.TopBar else activeTheme.ElementBg
+				wrapper.BackgroundTransparency = 0.06
+				wrapper.ClipsDescendants = true
+				wrapper.Parent = targetParent
+
+				local wCorner = Instance.new("UICorner")
+				wCorner.CornerRadius = UDim.new(0, 12)
+				wCorner.Parent = wrapper
+
+				local wStroke = Instance.new("UIStroke")
+				wStroke.Color = activeTheme.ElementStroke
+				wStroke.Thickness = 1
+				wStroke.Transparency = 0.45
+				wStroke.Parent = wrapper
+
+				local headerBtn = Instance.new("TextButton")
+				headerBtn.Name = "TransparentOverlay"
+				headerBtn.Text = ""
+				headerBtn.AutoButtonColor = false
+				headerBtn.BorderSizePixel = 0
+				headerBtn.BackgroundTransparency = 1
+				headerBtn.Size = UDim2.new(1, 0, 0, 46)
+				headerBtn.Parent = wrapper
+
+				local lbl = Instance.new("TextLabel")
+				lbl.BackgroundTransparency = 1
+				lbl.Font = Enum.Font.GothamMedium
+				lbl.TextSize = 13
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.TextYAlignment = Enum.TextYAlignment.Center
+				lbl.TextTruncate = Enum.TextTruncate.AtEnd
+				lbl.TextColor3 = activeTheme.TextPrimary
+				lbl.Text = optsDrp.Name
+				lbl.Size = UDim2.new(0.52, -12, 1, 0)
+				lbl.Position = UDim2.fromOffset(14, 0)
+				lbl.Parent = headerBtn
+
+				local badge = Instance.new("Frame")
+				badge.BorderSizePixel = 0
+				badge.Size = UDim2.new(0.44, 0, 0, 30)
+				badge.Position = UDim2.new(0.56, -12, 0.5, -15)
+				badge.BackgroundColor3 = activeTheme.DropdownBg
+				badge.Parent = headerBtn
+
+				local bCorner = Instance.new("UICorner")
+				bCorner.CornerRadius = UDim.new(0, 9)
+				bCorner.Parent = badge
+
+				local badgeLbl = Instance.new("TextLabel")
+				badgeLbl.BackgroundTransparency = 1
+				badgeLbl.Font = Enum.Font.GothamMedium
+				badgeLbl.TextSize = 12
+				badgeLbl.TextTruncate = Enum.TextTruncate.AtEnd
+				badgeLbl.TextColor3 = activeTheme.TextPrimary
+				badgeLbl.Size = UDim2.new(1, -24, 1, 0)
+				badgeLbl.Position = UDim2.fromOffset(8, 0)
+				badgeLbl.Parent = badge
+
+				local arrowLbl = Instance.new("TextLabel")
+				arrowLbl.BackgroundTransparency = 1
+				arrowLbl.Font = Enum.Font.GothamBold
+				arrowLbl.TextSize = 12
+				arrowLbl.TextColor3 = activeTheme.TextSecondary
+				arrowLbl.Text = "v"
+				arrowLbl.Size = UDim2.fromOffset(16, 30)
+				arrowLbl.Position = UDim2.new(1, -18, 0, 0)
+				arrowLbl.Parent = badge
+
+				local listScroll = Instance.new("ScrollingFrame")
+				listScroll.BackgroundTransparency = 1
+				listScroll.BorderSizePixel = 0
+				listScroll.ScrollBarThickness = 2
+				listScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+				listScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+				listScroll.Position = UDim2.fromOffset(10, 48)
+				listScroll.Size = UDim2.new(1, -20, 0, 120)
+				listScroll.Parent = wrapper
+
+				local listLayout = Instance.new("UIListLayout")
+				listLayout.Padding = UDim.new(0, 4)
+				listLayout.Parent = listScroll
+
+				local selectedSet: { [string]: boolean } = {}
+				local singleVal = ""
+				if isMulti then
+					if type(optsDrp.CurrentOption) == "table" then
+						for _, item in ipairs(optsDrp.CurrentOption) do
+							selectedSet[tostring(item)] = true
+						end
+					end
+				else
+					singleVal = if type(optsDrp.CurrentOption) == "string" then optsDrp.CurrentOption else (optsDrp.Options[1] or "")
+				end
+
+				local itemButtons: { { Name: string, Btn: TextButton, Check: TextLabel } } = {}
+
+				local function getMultiArray(): { string }
+					local arr: { string } = {}
+					for _, o in ipairs(optsDrp.Options) do
+						if selectedSet[o] then
+							table.insert(arr, o)
+						end
+					end
+					return arr
+				end
+
+				local function updateVisuals(): ()
+					if isMulti then
+						local arr = getMultiArray()
+						badgeLbl.Text = if #arr == 0 then "None" else table.concat(arr, ", ")
+					else
+						badgeLbl.Text = singleVal
+					end
+
+					for _, item in ipairs(itemButtons) do
+						local active = if isMulti then (selectedSet[item.Name] == true) else (item.Name == singleVal)
+						item.Btn.BackgroundColor3 = if active then activeTheme.TabActive else activeTheme.DropdownBg
+						item.Check.Text = if active then "✓" else ""
+						item.Check.TextColor3 = activeTheme.Accent
+						item.Btn.TextColor3 = activeTheme.TextPrimary
+					end
+				end
+
+				local record: FlagRecord
+				local function commitChange(triggerCb: boolean): ()
+					updateVisuals()
+					if isMulti then
+						local arr = getMultiArray()
+						record.CurrentOption = arr
+						record.CurrentValue = arr
+						if triggerCb and optsDrp.Callback then
+							task.spawn(optsDrp.Callback, arr)
+						end
+					else
+						record.CurrentOption = singleVal
+						record.CurrentValue = singleVal
+						if triggerCb and optsDrp.Callback then
+							task.spawn(optsDrp.Callback, singleVal)
+						end
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				for _, optText in ipairs(optsDrp.Options) do
+					local optBtn = Instance.new("TextButton")
+					optBtn.Text = "  " .. optText
+					optBtn.AutoButtonColor = false
+					optBtn.BorderSizePixel = 0
+					optBtn.Font = Enum.Font.Gotham
+					optBtn.TextSize = 12
+					optBtn.TextXAlignment = Enum.TextXAlignment.Left
+					optBtn.BackgroundColor3 = activeTheme.DropdownBg
+					optBtn.TextColor3 = activeTheme.TextPrimary
+					optBtn.Size = UDim2.new(1, -4, 0, 28)
+					optBtn.Parent = listScroll
+
+					local oCorner = Instance.new("UICorner")
+					oCorner.CornerRadius = UDim.new(0, 7)
+					oCorner.Parent = optBtn
+
+					local chk = Instance.new("TextLabel")
+					chk.BackgroundTransparency = 1
+					chk.Font = Enum.Font.GothamBold
+					chk.TextSize = 12
+					chk.Text = ""
+					chk.Size = UDim2.fromOffset(24, 28)
+					chk.Position = UDim2.new(1, -26, 0, 0)
+					chk.Parent = optBtn
+
+					table.insert(itemButtons, { Name = optText, Btn = optBtn, Check = chk })
+
+					optBtn.MouseButton1Click:Connect(function()
+						if isMulti then
+							selectedSet[optText] = not selectedSet[optText]
+						else
+							singleVal = optText
+						end
+						commitChange(true)
+					end)
+				end
+
+				table.insert(themeRefreshCallbacks, function()
+					wrapper.BackgroundColor3 = if isNested then activeTheme.TopBar else activeTheme.ElementBg
+					wStroke.Color = activeTheme.ElementStroke
+					lbl.TextColor3 = activeTheme.TextPrimary
+					badge.BackgroundColor3 = activeTheme.DropdownBg
+					badgeLbl.TextColor3 = activeTheme.TextPrimary
+					arrowLbl.TextColor3 = activeTheme.TextSecondary
+					updateVisuals()
+				end)
+
+				local expanded = false
+				headerBtn.MouseButton1Click:Connect(function()
+					expanded = not expanded
+					TweenService:Create(arrowLbl, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+						Rotation = if expanded then 180 else 0,
+					}):Play()
+					local listH = math.clamp(#optsDrp.Options * 32, 32, 136)
+					listScroll.Size = UDim2.new(1, -20, 0, listH)
+					local targetH = if expanded then (54 + listH) else 46
+					TweenService:Create(wrapper, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+						Size = UDim2.new(1, if isNested then 0 else -6, 0, targetH),
+					}):Play()
+				end)
+
+				record = {
+					Type = if isMulti then "MultiDropdown" else "Dropdown",
+					CurrentOption = if isMulti then getMultiArray() else singleVal,
+					CurrentValue = if isMulti then getMultiArray() else singleVal,
+					Set = function(_self: FlagRecord, v: any)
+						if isMulti and type(v) == "table" then
+							table.clear(selectedSet)
+							for _, item in ipairs(v) do
+								selectedSet[tostring(item)] = true
+							end
+							commitChange(true)
+						elseif not isMulti and type(v) == "string" then
+							singleVal = v
+							commitChange(true)
+						end
+					end,
+				}
+
+				if optsDrp.Flag then
+					store.Flags[optsDrp.Flag] = record
+				end
+
+				registerElementUsage(store, if isMulti then "MultiDropdown" else "Dropdown", optsDrp.Name, tabName)
+				updateVisuals()
+				return record
+			end
+
+			function api:CreateKeybind(optsKey: {
+				Name: string,
+				CurrentKeybind: Enum.KeyCode?,
+				Flag: string?,
+				Callback: ((Enum.KeyCode) -> ())?,
+			}): FlagRecord
+				local card = makeCard("Keybind", optsKey.Name, 46, nil)
+				local currentKey: Enum.KeyCode = optsKey.CurrentKeybind or Enum.KeyCode.F
+				local listening = false
+
+				local keyBtn = Instance.new("TextButton")
+				keyBtn.Text = currentKey.Name
+				keyBtn.AutoButtonColor = false
+				keyBtn.BorderSizePixel = 0
+				keyBtn.Font = Enum.Font.GothamBold
+				keyBtn.TextSize = 12
+				keyBtn.BackgroundColor3 = activeTheme.InputBg
+				keyBtn.TextColor3 = activeTheme.TextPrimary
+				keyBtn.Size = UDim2.fromOffset(96, 30)
+				keyBtn.Position = UDim2.new(1, -108, 0.5, -15)
+				keyBtn.Parent = card
+
+				local kCorner = Instance.new("UICorner")
+				kCorner.CornerRadius = UDim.new(0, 9)
+				kCorner.Parent = keyBtn
+
+				local kStroke = Instance.new("UIStroke")
+				kStroke.Color = activeTheme.InputStroke
+				kStroke.Thickness = 1
+				kStroke.Parent = keyBtn
+
+				table.insert(themeRefreshCallbacks, function()
+					keyBtn.BackgroundColor3 = activeTheme.InputBg
+					keyBtn.TextColor3 = if listening then activeTheme.Accent else activeTheme.TextPrimary
+					kStroke.Color = activeTheme.InputStroke
+				end)
+
+				local record: FlagRecord
+				local function applyKey(kc: Enum.KeyCode): ()
+					currentKey = kc
+					record.CurrentKeybind = kc
+					record.CurrentValue = kc.Name
+					keyBtn.Text = kc.Name
+					keyBtn.TextColor3 = activeTheme.TextPrimary
+					saveConfigToDisk(store, gui)
+				end
+
+				record = {
+					Type = "Keybind",
+					CurrentKeybind = currentKey,
+					CurrentValue = currentKey.Name,
+					Set = function(_self: FlagRecord, v: any)
+						if typeof(v) == "EnumItem" then
+							applyKey(v :: Enum.KeyCode)
+						elseif type(v) == "string" and (Enum.KeyCode :: any)[v] then
+							applyKey((Enum.KeyCode :: any)[v])
+						end
+					end,
+				}
+
+				if optsKey.Flag then
+					store.Flags[optsKey.Flag] = record
+				end
+
+				keyBtn.MouseButton1Click:Connect(function()
+					listening = true
+					keyBtn.Text = "..."
+					keyBtn.TextColor3 = activeTheme.Accent
+				end)
+
+				table.insert(
+					cleanupConnections,
+					UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+						if listening then
+							if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
+								listening = false
+								applyKey(input.KeyCode)
+							end
+							return
+						end
+						if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then
+							return
+						end
+						if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == currentKey then
+							if optsKey.Callback then
+								task.spawn(optsKey.Callback, currentKey)
+							end
+						end
+					end)
+				)
+
+				return record
+			end
+
+			function api:CreateColorPicker(optsCol: {
+				Name: string,
+				Color: Color3?,
+				Flag: string?,
+				Callback: ((Color3) -> ())?,
+			}): FlagRecord
+				local currentColor: Color3 = optsCol.Color or Color3.fromRGB(10, 132, 255)
+				local wrapper = Instance.new("Frame")
+				wrapper.Name = "Element_ColorPicker_" .. optsCol.Name
+				wrapper.LayoutOrder = nextOrder()
+				wrapper.BorderSizePixel = 0
+				wrapper.Size = UDim2.new(1, if isNested then 0 else -6, 0, 46)
+				wrapper.BackgroundColor3 = if isNested then activeTheme.TopBar else activeTheme.ElementBg
+				wrapper.BackgroundTransparency = 0.06
+				wrapper.ClipsDescendants = true
+				wrapper.Parent = targetParent
+
+				local wCorner = Instance.new("UICorner")
+				wCorner.CornerRadius = UDim.new(0, 12)
+				wCorner.Parent = wrapper
+
+				local wStroke = Instance.new("UIStroke")
+				wStroke.Color = activeTheme.ElementStroke
+				wStroke.Thickness = 1
+				wStroke.Transparency = 0.45
+				wStroke.Parent = wrapper
+
+				local headerBtn = Instance.new("TextButton")
+				headerBtn.Name = "TransparentOverlay"
+				headerBtn.Text = ""
+				headerBtn.AutoButtonColor = false
+				headerBtn.BorderSizePixel = 0
+				headerBtn.BackgroundTransparency = 1
+				headerBtn.Size = UDim2.new(1, 0, 0, 46)
+				headerBtn.Parent = wrapper
+
+				local lbl = Instance.new("TextLabel")
+				lbl.BackgroundTransparency = 1
+				lbl.Font = Enum.Font.GothamMedium
+				lbl.TextSize = 13
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.TextColor3 = activeTheme.TextPrimary
+				lbl.Text = optsCol.Name
+				lbl.Size = UDim2.new(0.6, -12, 1, 0)
+				lbl.Position = UDim2.fromOffset(14, 0)
+				lbl.Parent = headerBtn
+
+				local swatch = Instance.new("Frame")
+				swatch.BorderSizePixel = 0
+				swatch.Size = UDim2.fromOffset(44, 26)
+				swatch.Position = UDim2.new(1, -56, 0.5, -13)
+				swatch.BackgroundColor3 = currentColor
+				swatch.Parent = headerBtn
+
+				local swCorner = Instance.new("UICorner")
+				swCorner.CornerRadius = UDim.new(0, 8)
+				swCorner.Parent = swatch
+
+				local swStroke = Instance.new("UIStroke")
+				swStroke.Color = activeTheme.ElementStroke
+				swStroke.Thickness = 1
+				swStroke.Parent = swatch
+
+				local presetsRow = Instance.new("Frame")
+				presetsRow.Name = "PresetsRow"
+				presetsRow.BackgroundTransparency = 1
+				presetsRow.BorderSizePixel = 0
+				presetsRow.Size = UDim2.new(1, -28, 0, 24)
+				presetsRow.Position = UDim2.fromOffset(14, 50)
+				presetsRow.Parent = wrapper
+
+				local pLayout = Instance.new("UIListLayout")
+				pLayout.FillDirection = Enum.FillDirection.Horizontal
+				pLayout.Padding = UDim.new(0, 6)
+				pLayout.Parent = presetsRow
+
+				local iosSwatches = {
+					Color3.fromRGB(255, 59, 48),
+					Color3.fromRGB(255, 149, 0),
+					Color3.fromRGB(255, 204, 0),
+					Color3.fromRGB(52, 199, 89),
+					Color3.fromRGB(10, 132, 255),
+					Color3.fromRGB(175, 82, 222),
+					Color3.fromRGB(255, 255, 255),
+				}
+
+				local record: FlagRecord
+				local rFill: Frame
+				local gFill: Frame
+				local bFill: Frame
+
+				local function applyColor(col: Color3, triggerCb: boolean): ()
+					currentColor = col
+					record.Color = col
+					record.CurrentValue = col
+					swatch.BackgroundColor3 = col
+					if rFill and gFill and bFill then
+						rFill.Size = UDim2.fromScale(col.R, 1)
+						gFill.Size = UDim2.fromScale(col.G, 1)
+						bFill.Size = UDim2.fromScale(col.B, 1)
+					end
+					if triggerCb and optsCol.Callback then
+						task.spawn(optsCol.Callback, col)
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				for _, presetCol in ipairs(iosSwatches) do
+					local dot = Instance.new("TextButton")
+					dot.Text = ""
+					dot.AutoButtonColor = false
+					dot.BorderSizePixel = 0
+					dot.Size = UDim2.fromOffset(22, 22)
+					dot.BackgroundColor3 = presetCol
+					dot.Parent = presetsRow
+
+					local dC = Instance.new("UICorner")
+					dC.CornerRadius = UDim.new(1, 0)
+					dC.Parent = dot
+
+					dot.MouseButton1Click:Connect(function()
+						applyColor(presetCol, true)
+					end)
+				end
+
+				local function makeChannelBar(yOffset: number, channelColor: Color3, getComp: () -> number, setComp: (number) -> ()): Frame
+					local bar = Instance.new("Frame")
+					bar.BorderSizePixel = 0
+					bar.Size = UDim2.new(1, -28, 0, 8)
+					bar.Position = UDim2.fromOffset(14, yOffset)
+					bar.BackgroundColor3 = activeTheme.ToggleOff
+					bar.Parent = wrapper
+
+					local bC = Instance.new("UICorner")
+					bC.CornerRadius = UDim.new(1, 0)
+					bC.Parent = bar
+
+					local fill = Instance.new("Frame")
+					fill.BorderSizePixel = 0
+					fill.BackgroundColor3 = channelColor
+					fill.Size = UDim2.fromScale(getComp(), 1)
+					fill.Parent = bar
+
+					local fC = Instance.new("UICorner")
+					fC.CornerRadius = UDim.new(1, 0)
+					fC.Parent = fill
+
+					local function updateChannel(pointerPos: Vector2): ()
+						local a = math.clamp((pointerPos.X - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+						setComp(a)
+					end
+
+					bar.InputBegan:Connect(function(input: InputObject)
+						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+							page.ScrollingEnabled = false
+							updateChannel(Vector2.new(input.Position.X, input.Position.Y))
+							activeBarDragUpdater = updateChannel
+							activeBarDragEnd = function()
+								page.ScrollingEnabled = true
+							end
+						end
+					end)
+
+					return fill
+				end
+
+				rFill = makeChannelBar(84, Color3.fromRGB(255, 69, 58), function()
+					return currentColor.R
+				end, function(v: number)
+					applyColor(Color3.new(v, currentColor.G, currentColor.B), true)
+				end)
+				gFill = makeChannelBar(100, Color3.fromRGB(50, 215, 75), function()
+					return currentColor.G
+				end, function(v: number)
+					applyColor(Color3.new(currentColor.R, v, currentColor.B), true)
+				end)
+				bFill = makeChannelBar(116, Color3.fromRGB(10, 132, 255), function()
+					return currentColor.B
+				end, function(v: number)
+					applyColor(Color3.new(currentColor.R, currentColor.G, v), true)
+				end)
+
+				table.insert(themeRefreshCallbacks, function()
+					wrapper.BackgroundColor3 = if isNested then activeTheme.TopBar else activeTheme.ElementBg
+					wStroke.Color = activeTheme.ElementStroke
+					lbl.TextColor3 = activeTheme.TextPrimary
+					swStroke.Color = activeTheme.ElementStroke
+				end)
+
+				local expanded = false
+				headerBtn.MouseButton1Click:Connect(function()
+					expanded = not expanded
+					TweenService:Create(wrapper, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+						Size = UDim2.new(1, if isNested then 0 else -6, 0, if expanded then 136 else 46),
+					}):Play()
+				end)
+
+				record = {
+					Type = "ColorPicker",
+					Color = currentColor,
+					CurrentValue = currentColor,
+					Set = function(_self: FlagRecord, v: any)
+						if typeof(v) == "Color3" then
+							applyColor(v, true)
+						end
+					end,
+				}
+
+				if optsCol.Flag then
+					store.Flags[optsCol.Flag] = record
+				end
+
+				registerElementUsage(store, "ColorPicker", optsCol.Name, tabName)
+				return record
+			end
+
+			function api:CreateInput(optsInp: {
+				Name: string,
+				PlaceholderText: string?,
+				CurrentValue: string?,
+				Flag: string?,
+				Callback: ((string) -> ())?,
+			}): FlagRecord
+				local card = makeCard("Input", optsInp.Name, 46, nil)
+				local curText = optsInp.CurrentValue or ""
+
+				local box = Instance.new("TextBox")
+				box.PlaceholderText = optsInp.PlaceholderText or "Enter text..."
+				box.Text = curText
+				box.BorderSizePixel = 0
+				box.Font = Enum.Font.Gotham
+				box.TextSize = 12
+				box.TextYAlignment = Enum.TextYAlignment.Center
+				box.BackgroundColor3 = activeTheme.InputBg
+				box.TextColor3 = activeTheme.TextPrimary
+				box.PlaceholderColor3 = activeTheme.TextSecondary
+				box.Size = UDim2.new(0.42, 0, 0, 30)
+				box.Position = UDim2.new(0.58, -12, 0.5, -15)
+				box.Parent = card
+
+				local iCorner = Instance.new("UICorner")
+				iCorner.CornerRadius = UDim.new(0, 9)
+				iCorner.Parent = box
+
+				local iStroke = Instance.new("UIStroke")
+				iStroke.Color = activeTheme.InputStroke
+				iStroke.Thickness = 1
+				iStroke.Parent = box
+
+				table.insert(themeRefreshCallbacks, function()
+					box.BackgroundColor3 = activeTheme.InputBg
+					box.TextColor3 = activeTheme.TextPrimary
+					box.PlaceholderColor3 = activeTheme.TextSecondary
+					iStroke.Color = activeTheme.InputStroke
+				end)
+
+				local record: FlagRecord
+				local function applyInput(val: string): ()
+					curText = tostring(val)
+					record.CurrentValue = curText
+					if box.Text ~= curText then
+						box.Text = curText
+					end
+					if optsInp.Callback then
+						task.spawn(optsInp.Callback, curText)
+					end
+					saveConfigToDisk(store, gui)
+				end
+
+				record = {
+					Type = "Input",
+					CurrentValue = curText,
+					Set = function(_self: FlagRecord, v: any)
+						if type(v) == "string" then
+							applyInput(v)
+						end
+					end,
+				}
+
+				if optsInp.Flag then
+					store.Flags[optsInp.Flag] = record
+				end
+
+				box.FocusLost:Connect(function()
+					applyInput(box.Text)
+				end)
+
+				return record
+			end
+
+			return api
+		end
+
+		local tabApi = buildContainerApi(page, false)
+
+		function tabApi:CreateCategory(categoryTitle: string, defaultExpanded: boolean?)
+			local expanded = if defaultExpanded ~= nil then defaultExpanded else true
+			local animGeneration = 0
+
+			local catFrame = Instance.new("Frame")
+			catFrame.Name = "Category_" .. categoryTitle
+			catFrame.LayoutOrder = nextOrder()
+			catFrame.BorderSizePixel = 0
+			catFrame.Size = UDim2.new(1, -6, 0, 42)
+			catFrame.AutomaticSize = if expanded then Enum.AutomaticSize.Y else Enum.AutomaticSize.None
+			catFrame.BackgroundColor3 = activeTheme.ElementBg
+			catFrame.BackgroundTransparency = 0.08
+			catFrame.ClipsDescendants = true
+			catFrame.Parent = page
+
+			local catCorner = Instance.new("UICorner")
+			catCorner.CornerRadius = UDim.new(0, 14)
+			catCorner.Parent = catFrame
+
+			local catStroke = Instance.new("UIStroke")
+			catStroke.Color = activeTheme.ElementStroke
+			catStroke.Thickness = 1
+			catStroke.Transparency = 0.45
+			catStroke.Parent = catFrame
+
+			local headerBtn = Instance.new("TextButton")
+			headerBtn.Name = "TransparentOverlay"
+			headerBtn.Text = ""
+			headerBtn.AutoButtonColor = false
+			headerBtn.BorderSizePixel = 0
+			headerBtn.BackgroundTransparency = 1
+			headerBtn.Size = UDim2.new(1, 0, 0, 42)
+			headerBtn.Parent = catFrame
+
+			local accentPill = Instance.new("Frame")
+			accentPill.BorderSizePixel = 0
+			accentPill.Size = UDim2.fromOffset(4, 16)
+			accentPill.Position = UDim2.new(0, 12, 0.5, -8)
+			accentPill.BackgroundColor3 = activeTheme.Accent
+			accentPill.Parent = headerBtn
+
+			local apC = Instance.new("UICorner")
+			apC.CornerRadius = UDim.new(1, 0)
+			apC.Parent = accentPill
+
+			local catTitleLbl = Instance.new("TextLabel")
+			catTitleLbl.BackgroundTransparency = 1
+			catTitleLbl.Font = Enum.Font.GothamBold
+			catTitleLbl.TextSize = 13
+			catTitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+			catTitleLbl.TextYAlignment = Enum.TextYAlignment.Center
+			catTitleLbl.TextColor3 = activeTheme.TextPrimary
+			catTitleLbl.Text = categoryTitle
+			catTitleLbl.Size = UDim2.new(1, -56, 1, 0)
+			catTitleLbl.Position = UDim2.fromOffset(24, 0)
+			catTitleLbl.Parent = headerBtn
+
+			local chevronLbl = Instance.new("TextLabel")
+			chevronLbl.BackgroundTransparency = 1
+			chevronLbl.Font = Enum.Font.GothamBold
+			chevronLbl.TextSize = 13
+			chevronLbl.TextColor3 = activeTheme.TextSecondary
+			chevronLbl.Text = "v"
+			chevronLbl.Rotation = if expanded then 0 else -90
+			chevronLbl.Size = UDim2.fromOffset(24, 24)
+			chevronLbl.Position = UDim2.new(1, -32, 0.5, -12)
+			chevronLbl.Parent = headerBtn
+
+			local bodyHolder = Instance.new("Frame")
+			bodyHolder.Name = "CategoryBody"
+			bodyHolder.BackgroundTransparency = 1
+			bodyHolder.BorderSizePixel = 0
+			bodyHolder.Position = UDim2.fromOffset(0, 42)
+			bodyHolder.Size = UDim2.new(1, 0, 0, 0)
+			bodyHolder.AutomaticSize = Enum.AutomaticSize.Y
+			bodyHolder.Visible = expanded
+			bodyHolder.Parent = catFrame
+
+			local bodyPad = Instance.new("UIPadding")
+			bodyPad.PaddingLeft = UDim.new(0, 10)
+			bodyPad.PaddingRight = UDim.new(0, 10)
+			bodyPad.PaddingBottom = UDim.new(0, 10)
+			bodyPad.Parent = bodyHolder
+
+			local bodyList = Instance.new("UIListLayout")
+			bodyList.Padding = UDim.new(0, 6)
+			bodyList.SortOrder = Enum.SortOrder.LayoutOrder
+			bodyList.Parent = bodyHolder
+
+			table.insert(themeRefreshCallbacks, function()
+				catFrame.BackgroundColor3 = activeTheme.ElementBg
+				catStroke.Color = activeTheme.ElementStroke
+				accentPill.BackgroundColor3 = activeTheme.Accent
+				catTitleLbl.TextColor3 = activeTheme.TextPrimary
+				chevronLbl.TextColor3 = activeTheme.TextSecondary
+			end)
+
+			local function setExpanded(state: boolean): ()
+				if expanded == state then
+					return
+				end
+				expanded = state
+				animGeneration += 1
+				local gen = animGeneration
+
+				local tInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				TweenService:Create(chevronLbl, tInfo, {
+					Rotation = if expanded then 0 else -90,
+				}):Play()
+
+				if expanded then
+					catFrame.AutomaticSize = Enum.AutomaticSize.None
+					catFrame.Size = UDim2.new(1, -6, 0, 42)
+					bodyHolder.Visible = true
+					local targetContentH = math.max(bodyList.AbsoluteContentSize.Y, 10)
+					local targetTotalH = 42 + targetContentH + 10
+					local expandTween = TweenService:Create(catFrame, tInfo, {
+						Size = UDim2.new(1, -6, 0, targetTotalH),
+					})
+					expandTween:Play()
+					expandTween.Completed:Connect(function()
+						if gen == animGeneration and expanded then
+							catFrame.AutomaticSize = Enum.AutomaticSize.Y
+						end
+					end)
+				else
+					local currentH = catFrame.AbsoluteSize.Y
+					catFrame.AutomaticSize = Enum.AutomaticSize.None
+					catFrame.Size = UDim2.new(1, -6, 0, currentH)
+					local collapseTween = TweenService:Create(catFrame, tInfo, {
+						Size = UDim2.new(1, -6, 0, 42),
+					})
+					collapseTween:Play()
+					collapseTween.Completed:Connect(function()
+						if gen == animGeneration and not expanded then
+							bodyHolder.Visible = false
+						end
+					end)
+				end
+			end
+
+			headerBtn.MouseButton1Click:Connect(function()
+				setExpanded(not expanded)
+			end)
+
+			registerElementUsage(store, "Category", categoryTitle, tabName)
+
+			local catApi = buildContainerApi(bodyHolder, true)
+			function catApi:SetExpanded(state: boolean): ()
+				setExpanded(state)
+			end
+			return catApi
+		end
+
+		return tabApi
+	end
+
+	for _, desc in ipairs(Telemetry.Descriptors) do
+		if not isOptedOutEarly(store) then
+			trackTelemetryEvent(store, "ElementHydrated", desc)
+		end
+	end
+
+	return windowApi
+end
+
+return LibEx
